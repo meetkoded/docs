@@ -1,133 +1,78 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Upstash Redis"
+description: "Serverless Redis for developers who build on the edge. HTTP-based, pay-per-request, zero connection management."
 ---
 
-## Setting up
+## What is Upstash Redis?
 
-Get your documentation site up and running in minutes.
+Upstash Redis is a serverless Redis service. You interact with it over HTTP using a REST API or the official `@upstash/redis` SDK. There are no persistent connections to manage, no servers to provision, and no idle costs. You pay only for the requests you make.
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+It is designed for environments where traditional Redis clients do not work: serverless functions, edge runtimes, and any context where a TCP connection is not available.
 
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="bolt" href="/getting-started">
+    Create a database, grab your credentials, and make your first request in under five minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Build a rate limiter" icon="gauge" href="/tutorial-rate-limiter">
+    A guided tutorial that teaches you how to use Upstash Redis to rate-limit API requests in a Node.js app.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Cache API responses" icon="database" href="/howto-cache-api">
+    A task-focused guide for caching slow API responses using Upstash Redis as a key-value store.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="REST API Reference" icon="code" href="/api-reference">
+    Full reference for the SET, GET, and DEL endpoints, with parameters, examples, and error codes.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Who this is for
 
-Everything you need to create world-class documentation.
+This documentation is written for developers who:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+- Are building Node.js, Next.js, or edge function applications
+- Want to add caching, rate limiting, or session storage without managing infrastructure
+- Are new to Upstash Redis or migrating from a self-hosted Redis instance
 
-## Make your content agent ready
+If you have used Redis before, the commands are identical. The difference is the transport layer: HTTP instead of TCP.
 
-Make your docs work for humans and AI agents alike.
+## How it works
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+Every Upstash Redis database exposes two things:
 
-## Need inspiration?
+- A **REST URL** — the base URL for all HTTP requests
+- A **REST token** — the bearer token used for authentication
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+You pass a Redis command as a URL path. Upstash executes it and returns the result as JSON.
+
+```bash
+curl https://YOUR_REST_URL/SET/mykey/hello \
+  -H "Authorization: Bearer YOUR_REST_TOKEN"
+```
+
+```json
+{ "result": "OK" }
+```
+
+The `@upstash/redis` SDK wraps this API so you can use familiar Redis syntax in your code without writing raw HTTP requests.
+
+```typescript
+import { Redis } from "@upstash/redis";
+
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
+
+await redis.set("mykey", "hello");
+const value = await redis.get("mykey");
+console.log(value); // "hello"
+```
+
+## Quick reference
+
+| Task | Where to look |
+|---|---|
+| Create a database and get credentials | [Getting Started](/getting-started) |
+| Build a rate limiter step by step | [Tutorial](/tutorial-rate-limiter) |
+| Cache API responses | [How-To Guide](/howto-cache-api) |
+| Look up REST API endpoints | [API Reference](/api-reference) |
+| Fix a connection or auth error | [Troubleshooting](/troubleshooting) |

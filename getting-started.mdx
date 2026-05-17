@@ -1,0 +1,125 @@
+---
+title: "Connect to Upstash Redis in 5 minutes"
+description: "Create a free database, retrieve your credentials, and make your first request."
+---
+
+## Overview
+
+This guide takes you from zero to a working Upstash Redis connection. By the end, you will have a database, your credentials configured as environment variables, and a verified connection using the `@upstash/redis` SDK.
+
+## Prerequisites
+
+- Node.js 18 or later. Run `node -v` to check.
+- A free Upstash account. Sign up at [console.upstash.com](https://console.upstash.com).
+- npm or another package manager.
+
+## Steps
+
+<Steps>
+  <Step title="Create a database">
+    Log in to the [Upstash console](https://console.upstash.com). Click **Create Database**.
+
+    Fill in the following:
+
+    - **Name** — anything you like, for example `my-first-db`
+    - **Type** — Regional
+    - **Region** — pick the one closest to your application
+
+    Click **Create**. The database is ready in a few seconds.
+  </Step>
+
+  <Step title="Copy your credentials">
+    On the database detail page, scroll to the **REST API** section. You will see two values:
+
+    - `UPSTASH_REDIS_REST_URL`
+    - `UPSTASH_REDIS_REST_TOKEN`
+
+    Click the copy button next to each one.
+
+    <Warning>
+      Do not expose your REST token publicly. It has full read and write access to your database. Use environment variables to store it.
+    </Warning>
+  </Step>
+
+  <Step title="Set up your project">
+    Create a new folder and initialize a Node.js project:
+
+    ```bash
+    mkdir upstash-demo
+    cd upstash-demo
+    npm init -y
+    ```
+
+    Create a `.env` file and paste your credentials:
+
+    ```bash
+    UPSTASH_REDIS_REST_URL=https://YOUR_DATABASE.upstash.io
+    UPSTASH_REDIS_REST_TOKEN=YOUR_TOKEN_HERE
+    ```
+
+    <Warning>
+      Add `.env` to your `.gitignore` before committing. Never commit credentials to a public repository.
+    </Warning>
+  </Step>
+
+  <Step title="Install the SDK">
+    ```bash
+    npm install @upstash/redis dotenv
+    ```
+
+    Expected output:
+
+    ```
+    added 3 packages in 1s
+    ```
+  </Step>
+
+  <Step title="Write and run the connection test">
+    Create a file called `test.js` and paste the following:
+
+    ```javascript test.js
+    require("dotenv").config();
+    const { Redis } = require("@upstash/redis");
+
+    const redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    });
+
+    async function main() {
+      // Write a value
+      await redis.set("greeting", "hello from upstash");
+
+      // Read it back
+      const value = await redis.get("greeting");
+      console.log("Value:", value);
+    }
+
+    main();
+    ```
+
+    Run it:
+
+    ```bash
+    node test.js
+    ```
+
+    Expected output:
+
+    ```
+    Value: hello from upstash
+    ```
+
+    If you see that output, your connection is working.
+  </Step>
+</Steps>
+
+## What just happened
+
+Your script called `redis.set()` which sent an HTTP POST request to your Upstash database. Then `redis.get()` sent an HTTP GET request and returned the value. Everything happened over HTTPS — no TCP connection, no connection pool.
+
+## Next steps
+
+- [Build a rate limiter](/tutorial-rate-limiter) — learn how to use `INCR` and `EXPIRE` to limit requests per user
+- [Cache API responses](/howto-cache-api) — use Upstash Redis as a caching layer for slow external API calls
+- [REST API Reference](/api-reference) — see the full list of supported commands and their HTTP equivalents

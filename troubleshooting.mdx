@@ -1,0 +1,166 @@
+---
+title: "Troubleshooting"
+description: "Common errors when using Upstash Redis and how to fix them."
+---
+
+## Overview
+
+This page covers the errors you are most likely to encounter when setting up and using Upstash Redis. Each entry includes what the error looks like, what causes it, and how to fix it.
+
+---
+
+## 401 Unauthorized
+
+**What it looks like:**
+
+```json
+{ "error": "Unauthorized" }
+```
+
+**Cause:**
+
+Your REST token is missing, incorrect, or has been revoked.
+
+**Fix:**
+
+1. Open the [Upstash console](https://console.upstash.com) and go to your database.
+2. Scroll to the **REST API** section.
+3. Click the copy button next to `UPSTASH_REDIS_REST_TOKEN` to copy the full token.
+4. Paste it into your `.env` file and confirm there are no extra spaces or line breaks.
+
+<Warning>
+  If you reset your database password, your existing token is revoked. You must generate a new one from the console.
+</Warning>
+
+---
+
+## Cannot read properties of undefined (reading 'set')
+
+**What it looks like:**
+
+```
+TypeError: Cannot read properties of undefined (reading 'set')
+```
+
+**Cause:**
+
+Your environment variables are not being loaded before the Redis client is initialized. This usually means `dotenv.config()` was not called, or was called after the Redis client was created.
+
+**Fix:**
+
+Make sure `require("dotenv").config()` is the first line in your entry file, before any imports that use the environment variables:
+
+```javascript
+require("dotenv").config(); // must be first
+
+const { Redis } = require("@upstash/redis");
+
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
+```
+
+If you are using ES modules (`import` syntax), use the following instead:
+
+```javascript
+import "dotenv/config"; // load env before anything else
+import { Redis } from "@upstash/redis";
+```
+
+---
+
+## The value returned from GET is null
+
+**What it looks like:**
+
+```javascript
+const value = await redis.get("mykey");
+console.log(value); // null
+```
+
+**Cause:**
+
+One of three things:
+
+1. The key was never written
+2. The key has expired and been deleted by Redis
+3. The key name in your `get` call does not match the name used in `set` (for example, a typo or different casing)
+
+**Fix:**
+
+Check whether the key exists and what its TTL is:
+
+```javascript
+const value = await redis.get("mykey");
+const ttl = await redis.ttl("mykey");
+
+console.log("Value:", value);
+console.log("TTL:", ttl);
+// -2 means the key does not exist
+// -1 means the key exists with no expiry
+// Any positive number is the seconds remaining
+```
+
+If `ttl` returns `-2`, the key does not exist. Confirm the key name matches exactly, including case. Redis keys are case-sensitive: `mykey` and `MyKey` are different keys.
+
+---
+
+## INCR returns an error: value is not an integer
+
+**What it looks like:**
+
+```json
+{ "error": "ERR value is not an integer or out of range" }
+```
+
+**Cause:**
+
+You used `INCR` on a key that holds a non-integer value, such as a JSON string or plain text.
+
+**Fix:**
+
+Only use `INCR` on keys that were set with an integer value or created by a previous `INCR` call. If you need to store JSON alongside a counter, use a separate key for the counter.
+
+```javascript
+// Correct: counter key holds only an integer
+await redis.set("user:42:request_count", 0);
+await redis.incr("user:42:request_count");
+
+// Incorrect: this key holds JSON, not an integer
+await redis.set("user:42", JSON.stringify({ name: "Alice" }));
+await redis.incr("user:42"); // will throw
+```
+
+---
+
+## Requests succeed locally but fail in production
+
+**Cause:**
+
+In most cases, this is an environment variable issue. The `.env` file exists locally but the variables have not been set in your production environment.
+
+**Fix:**
+
+Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as environment variables in your deployment platform:
+
+<Tabs>
+  <Tab title="Vercel">
+    Go to **Project Settings > Environment Variables** and add both values.
+  </Tab>
+  <Tab title="Railway">
+    Go to your service, open the **Variables** tab, and add both values.
+  </Tab>
+  <Tab title="AWS Lambda">
+    Add both values under **Configuration > Environment variables** in the Lambda console.
+  </Tab>
+</Tabs>
+
+After adding the variables, redeploy your application.
+
+---
+
+## Related pages
+
+- [Getting Started](/getting-started) — verify your credentials and test your connection from scratch
+- [REST API Reference](/api-reference) — check the expected request format and response structure for each command

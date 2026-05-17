@@ -1,0 +1,276 @@
+---
+title: "REST API Reference"
+description: "Reference documentation for the Upstash Redis REST API. Covers SET, GET, and DEL commands."
+---
+
+## Overview
+
+The Upstash Redis REST API lets you execute Redis commands over HTTPS. Every command maps to a URL path. The API returns JSON by default.
+
+**Base URL:** `https://YOUR_DATABASE_URL`
+
+**Authentication:** All requests require a bearer token in the `Authorization` header.
+
+```
+Authorization: Bearer YOUR_REST_TOKEN
+```
+
+Find both values in the **REST API** section of your database page in the [Upstash console](https://console.upstash.com).
+
+<Info>
+  Commands follow the same syntax as standard Redis. Pass the command name and its arguments as URL path segments, separated by `/`.
+</Info>
+
+---
+
+## SET
+
+Stores a string value at a key. Creates the key if it does not exist. Overwrites the value if it does.
+
+```
+GET https://YOUR_DATABASE_URL/SET/{key}/{value}
+```
+
+### Path parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | The key to write. |
+| `value` | string | Yes | The value to store. |
+
+### Query parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `EX` | integer | No | Set the key to expire after this many seconds. |
+| `PX` | integer | No | Set the key to expire after this many milliseconds. |
+| `NX` | — | No | Only set the key if it does not already exist. |
+| `XX` | — | No | Only set the key if it already exists. |
+
+### Example request
+
+<Tabs>
+  <Tab title="curl">
+    ```bash
+    curl https://YOUR_DATABASE_URL/SET/username/alice?EX=3600 \
+      -H "Authorization: Bearer YOUR_REST_TOKEN"
+    ```
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    await redis.set("username", "alice", { ex: 3600 });
+    ```
+  </Tab>
+</Tabs>
+
+### Example response
+
+```json
+{ "result": "OK" }
+```
+
+### Error codes
+
+| HTTP status | Description |
+|---|---|
+| `401` | Missing or invalid token. |
+| `400` | Malformed command or missing required parameter. |
+
+---
+
+## GET
+
+Returns the value stored at a key. Returns `null` if the key does not exist or has expired.
+
+```
+GET https://YOUR_DATABASE_URL/GET/{key}
+```
+
+### Path parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | The key to read. |
+
+### Example request
+
+<Tabs>
+  <Tab title="curl">
+    ```bash
+    curl https://YOUR_DATABASE_URL/GET/username \
+      -H "Authorization: Bearer YOUR_REST_TOKEN"
+    ```
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    const value = await redis.get("username");
+    ```
+  </Tab>
+</Tabs>
+
+### Example response
+
+```json
+{ "result": "alice" }
+```
+
+If the key does not exist:
+
+```json
+{ "result": null }
+```
+
+### Error codes
+
+| HTTP status | Description |
+|---|---|
+| `401` | Missing or invalid token. |
+| `400` | Malformed command. |
+
+---
+
+## DEL
+
+Deletes one or more keys. Returns the number of keys that were deleted. Keys that do not exist are ignored and do not affect the count.
+
+```
+GET https://YOUR_DATABASE_URL/DEL/{key}
+```
+
+### Path parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | The key to delete. To delete multiple keys, chain them: `/DEL/key1/key2/key3`. |
+
+### Example request
+
+<Tabs>
+  <Tab title="curl">
+    ```bash
+    curl https://YOUR_DATABASE_URL/DEL/username \
+      -H "Authorization: Bearer YOUR_REST_TOKEN"
+    ```
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    await redis.del("username");
+    ```
+  </Tab>
+</Tabs>
+
+### Example response
+
+```json
+{ "result": 1 }
+```
+
+If the key did not exist:
+
+```json
+{ "result": 0 }
+```
+
+### Error codes
+
+| HTTP status | Description |
+|---|---|
+| `401` | Missing or invalid token. |
+| `400` | Malformed command. |
+
+---
+
+## INCR
+
+Increments the integer value of a key by 1. Creates the key with a value of 0 before incrementing if it does not exist. Returns an error if the value is not an integer.
+
+```
+GET https://YOUR_DATABASE_URL/INCR/{key}
+```
+
+### Path parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | The key to increment. |
+
+### Example request
+
+<Tabs>
+  <Tab title="curl">
+    ```bash
+    curl https://YOUR_DATABASE_URL/INCR/page_views \
+      -H "Authorization: Bearer YOUR_REST_TOKEN"
+    ```
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    const newValue = await redis.incr("page_views");
+    ```
+  </Tab>
+</Tabs>
+
+### Example response
+
+```json
+{ "result": 1 }
+```
+
+### Error codes
+
+| HTTP status | Description |
+|---|---|
+| `401` | Missing or invalid token. |
+| `400` | Value at key is not an integer. |
+
+---
+
+## EXPIRE
+
+Sets a timeout on a key in seconds. After the timeout, the key is deleted automatically. Returns `1` if the timeout was set, `0` if the key does not exist.
+
+```
+GET https://YOUR_DATABASE_URL/EXPIRE/{key}/{seconds}
+```
+
+### Path parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `key` | string | Yes | The key to set a timeout on. |
+| `seconds` | integer | Yes | Number of seconds until the key expires. |
+
+### Example request
+
+<Tabs>
+  <Tab title="curl">
+    ```bash
+    curl https://YOUR_DATABASE_URL/EXPIRE/session_token/1800 \
+      -H "Authorization: Bearer YOUR_REST_TOKEN"
+    ```
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    await redis.expire("session_token", 1800);
+    ```
+  </Tab>
+</Tabs>
+
+### Example response
+
+```json
+{ "result": 1 }
+```
+
+If the key does not exist:
+
+```json
+{ "result": 0 }
+```
+
+### Error codes
+
+| HTTP status | Description |
+|---|---|
+| `401` | Missing or invalid token. |
+| `400` | Seconds value is not a valid integer. |

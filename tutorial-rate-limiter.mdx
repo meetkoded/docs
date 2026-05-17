@@ -1,0 +1,166 @@
+---
+title: "Build a rate limiter with Upstash Redis"
+description: "Learn how to use INCR and EXPIRE to limit how many requests a user can make in a time window."
+---
+
+## What you will build
+
+By the end of this tutorial, you will have an Express API with a working rate limiter. The limiter uses Upstash Redis to track how many requests each IP address has made in the last 60 seconds. If they exceed the limit, the API returns a `429 Too Many Requests` response.
+
+This tutorial is learning-oriented. It explains what each Redis command does and why, so you understand the pattern rather than just copying the code.
+
+## What you need
+
+- The [Getting Started](/getting-started) guide completed. Your database is set up and `.env` is configured.
+- `@upstash/redis` and `dotenv` already installed.
+
+## How rate limiting works with Redis
+
+The core idea uses two Redis commands:
+
+- `INCR key` — increments a counter by 1. If the key does not exist, Redis creates it with a value of 0 and then increments it to 1.
+- `EXPIRE key seconds` — sets the key to expire after a given number of seconds. Once it expires, the counter resets automatically.
+
+Together they create a sliding window counter: the first request in a window creates the key, sets it to 1, and sets the expiry. Every subsequent request in the same window increments it. When the window closes, Redis deletes the key and the next request starts a new window.
+
+## Steps
+
+<Steps>
+  <Step title="Install Express">
+    ```bash
+    npm install express
+    ```
+  </Step>
+
+  <Step title="Create the rate limiter function">
+    Create a file called `rateLimiter.js`:
+
+    ```javascript rateLimiter.js
+    require("dotenv").config();
+    const { Redis } = require("@upstash/redis");
+
+    const redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    });
+
+    const WINDOW_SECONDS = 60; // the time window
+    const MAX_REQUESTS = 5;    // requests allowed per window
+
+    async function isRateLimited(identifier) {
+      // Build a key unique to this identifier and window
+      const key = `rate_limit:${identifier}`;
+
+      // Increment the counter. Returns the new value.
+      const count = await redis.incr(key);
+
+      if (count === 1) {
+        // This is the first request in the window.
+        // Set the expiry so the key resets after the window closes.
+        await redis.expire(key, WINDOW_SECONDS);
+      }
+
+      // Return true if the limit has been exceeded
+      return count > MAX_REQUESTS;
+    }
+
+    module.exports = { isRateLimited };
+    ```
+
+    Notice that `expire` is only called when `count === 1`. This is important: if you called `expire` on every request, each request would reset the window timer and the counter would never clear.
+  </Step>
+
+  <Step title="Create the Express server">
+    Create a file called `server.js`:
+
+    ```javascript server.js
+    const express = require("express");
+    const { isRateLimited } = require("./rateLimiter");
+
+    const app = express();
+
+    app.get("/api/data", async (req, res) => {
+      // Use the IP address as the identifier.
+      // In production, use a user ID or API key instead.
+      const identifier = req.ip;
+
+      const limited = await isRateLimited(identifier);
+
+      if (limited) {
+        return res.status(429).json({
+          error: "Too many requests. Try again in 60 seconds.",
+        });
+      }
+
+      res.json({ message: "Here is your data.", timestamp: Date.now() });
+    });
+
+    app.listen(3000, () => {
+      console.log("Server running on http://localhost:3000");
+    });
+    ```
+  </Step>
+
+  <Step title="Start the server and test it">
+    ```bash
+    node server.js
+    ```
+
+    Expected output:
+
+    ```
+    Server running on http://localhost:3000
+    ```
+
+    Open a second terminal and make six requests in quick succession:
+
+    ```bash
+    for i in {1..6}; do curl -s http://localhost:3000/api/data; echo; done
+    ```
+
+    The first five return a successful response:
+
+    ```json
+    { "message": "Here is your data.", "timestamp": 1234567890 }
+    ```
+
+    The sixth returns a 429:
+
+    ```json
+    { "error": "Too many requests. Try again in 60 seconds." }
+    ```
+
+    Wait 60 seconds and try again. The counter has reset.
+  </Step>
+
+  <Step title="Verify the counter in Redis">
+    While the server is running, you can inspect the counter directly. Open a new terminal and run:
+
+    ```bash
+    node -e "
+    require('dotenv').config();
+    const { Redis } = require('@upstash/redis');
+    const redis = new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN });
+    redis.keys('rate_limit:*').then(keys => console.log('Active keys:', keys));
+    "
+    ```
+
+    Expected output (your IP will differ):
+
+    ```
+    Active keys: [ 'rate_limit:::1' ]
+    ```
+  </Step>
+</Steps>
+
+## What you learned
+
+- `INCR` creates and increments a counter atomically. No race conditions.
+- `EXPIRE` on the first increment is the correct pattern. Calling it on every increment resets the window.
+- The key includes the identifier so each user gets their own counter.
+- When the window expires, Redis deletes the key automatically. No cleanup code needed.
+
+## Where to go next
+
+- [Cache API responses](/howto-cache-api) — use a similar key-value pattern to avoid redundant external API calls
+- [REST API Reference](/api-reference) — see the INCR and EXPIRE endpoints documented directly
